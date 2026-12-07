@@ -2,7 +2,7 @@
 
 PiFrame exposes settings and Google Photos operations as well as the slideshow. The app must not be exposed to arbitrary LAN clients.
 
-The hardened release uses Gunicorn with one worker and four threads, bound only to IPv4 loopback at 127.0.0.1:5000. IPv6 binding is intentionally omitted: the service must also start on systems booted with IPv6 disabled. The one-worker configuration is intentional because temporary Google Picker media URLs are held in process memory.
+The hardened release uses Gunicorn with one worker and four threads, bound only to IPv4 loopback at 127.0.0.1:5000. IPv6 binding is intentionally omitted: the service also starts on systems booted with IPv6 disabled. No IPv6 loopback interface or socket is required. The one-worker configuration is intentional because temporary Google Picker media URLs are held in process memory.
 
 The `app/wsgi.py` entry point rejects non-loopback peers and invalid Host values. Every state-changing request (including POST, PUT, PATCH and DELETE) must include an `Origin` header matching the current scheme, host and port. Requests with a missing, malformed or cross-origin Origin are rejected with HTTP 403. This deliberately rejects command-line/API clients that omit Origin; PiFrame is designed as a local browser application, not a general-purpose API. Safe read methods do not require Origin.
 
