@@ -1,0 +1,11 @@
+{
+  "city": "",
+  "country": "",
+  "latitude": null,
+  "longitude": null,
+  "temperature_unit": "C",
+  "clock_format": "24h",
+  "slideshow_interval_seconds": 30,
+  "ambient_background": true,
+  "photo_storage": "none"
+}
