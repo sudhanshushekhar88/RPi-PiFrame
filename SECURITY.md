@@ -12,11 +12,11 @@ The installer excludes common local secret/runtime files when copying the reposi
 
 ## Network exposure
 
-- The Flask application is intended for local LAN/kiosk use.
-- Do not expose port 5000 to the public internet.
+- PiFrame is a loopback-only application for the local kiosk; it is not intended for LAN clients.
+- The production Gunicorn service binds only to `127.0.0.1:5000`. Do not expose port 5000 to a LAN or the public internet.
+- The WSGI layer rejects non-loopback clients and requires a same-origin `Origin` header for every state-changing request.
 - Do not forward the OAuth callback or Flask port through a router.
-- Use a VPN or trusted remote-access solution for administration.
-- Enable SSH only with strong authentication; SSH keys are recommended.
+- Use SSH or Raspberry Pi Connect for administration; enable SSH only with strong authentication and prefer SSH keys.
 
 ## OAuth
 
