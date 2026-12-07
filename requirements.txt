@@ -1,3 +1,8 @@
-# Replace/complete this file from the validated device's
-# /home/<user>/piframe/requirements.txt before first public release.
-# Keep versions pinned after validating on Raspberry Pi OS arm64.
+# Baseline only. Verify against the tested device's requirements.txt/pip freeze before tagged release.
+Flask==3.1.2
+requests==2.32.5
+google-auth==2.41.1
+google-auth-oauthlib==1.2.2
+google-api-python-client==2.187.0
+oauthlib==3.3.1
+python-dateutil==2.9.0.post0
