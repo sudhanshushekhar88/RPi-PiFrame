@@ -1,0 +1,22 @@
+# Local OAuth and configuration secrets
+credentials.json
+token.json
+config.json
+*.pem
+*.key
+.env
+.env.*
+
+# Runtime files
+photos/
+cache/
+*.log
+*.pid
+*.lock
+.local/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
