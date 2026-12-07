@@ -23,12 +23,15 @@ done
 backoff=5
 while [[ ! -e "$STOP_FILE" ]]; do
   echo "[$(date -Is)] Launching PiFrame kiosk."
-  "$BROWSER" --user-data-dir="$PROFILE_DIR" --kiosk --start-fullscreen \
+  if "$BROWSER" --user-data-dir="$PROFILE_DIR" --kiosk --start-fullscreen \
     --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
     --no-first-run --no-default-browser-check --disable-background-mode \
     --disable-sync --disable-extensions --disable-component-update \
-    --disable-background-networking --password-store=basic "$APP_URL"
-  status=$?
+    --disable-background-networking --password-store=basic "$APP_URL"; then
+    status=0
+  else
+    status=$?
+  fi
   echo "[$(date -Is)] Chromium exited with status $status; retry in ${backoff}s."
   sleep "$backoff"
   backoff=$((backoff < 60 ? backoff * 2 : 60))
