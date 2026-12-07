@@ -25,7 +25,7 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-The application source archive is stored at `release/piframe-app-source.tar.gz`; `install.sh` extracts it and installs the Python application. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
+**Packaging step still pending on `main`:** the application archive `release/piframe-app-source.tar.gz` is prepared in the maintainer's hardening update bundle but has not yet been committed to this branch. Do not run the installer until that file appears in the repository. Apply and push the `PiFrame-GitHub-Hardening-Update.zip` overlay to publish the release payload. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
 
 The kiosk opens `http://localhost:5000/` and Gunicorn binds only to `127.0.0.1` and `::1`. Do not expose port 5000 to your LAN or the internet. Use SSH or Raspberry Pi Connect for remote administration.
 
