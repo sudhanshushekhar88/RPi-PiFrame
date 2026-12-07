@@ -1,0 +1,3 @@
+# Replace/complete this file from the validated device's
+# /home/<user>/piframe/requirements.txt before first public release.
+# Keep versions pinned after validating on Raspberry Pi OS arm64.
