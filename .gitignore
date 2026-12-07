@@ -2,6 +2,8 @@
 credentials.json
 token.json
 config.json
+picker_session*
+cache/picker_session*
 *.pem
 *.key
 .env
