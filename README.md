@@ -4,7 +4,7 @@ PiFrame is a fullscreen, online-first photo frame for Raspberry Pi 3B+ and Raspb
 
 ## Features
 
-- Google Photos Picker integration (each user configures their own Google Cloud OAuth client).
+- Google Photos Picker integration (requires each user to configure their own Google Cloud OAuth client).
 - Online-first photo streaming; the application does not intentionally archive photo originals on the Pi.
 - Fullscreen Chromium kiosk with automatic browser recovery.
 - Portrait photos with ambient blurred background, date/time and weather.
@@ -14,7 +14,7 @@ PiFrame is a fullscreen, online-first photo frame for Raspberry Pi 3B+ and Raspb
 
 ## Quick installation
 
-Use Raspberry Pi OS **64-bit Desktop** on a Raspberry Pi 3B+. The installer does not flash the SD card or install a complete desktop environment. First boot the desktop and connect to the network, then:
+Use Raspberry Pi OS **64-bit Desktop** on a Raspberry Pi 3B+. The installer does not flash the SD card or install a complete desktop environment. First boot the desktop, connect Wi-Fi/Ethernet, then run:
 
 ```bash
 sudo apt update
@@ -25,7 +25,7 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-**Packaging step still pending on `main`:** the application archive `release/piframe-app-source.tar.gz` is prepared in the maintainer's hardening update bundle but has not yet been committed to this branch. Do not run the installer until that file appears in the repository. Apply and push the `PiFrame-GitHub-Hardening-Update.zip` overlay to publish the release payload. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
+The application source archive is stored at `release/piframe-app-source.tar.gz`; `install.sh` extracts it and installs the Python application. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
 
 The kiosk opens `http://localhost:5000/` and Gunicorn binds only to `127.0.0.1` and `::1`. Do not expose port 5000 to your LAN or the internet. Use SSH or Raspberry Pi Connect for remote administration.
 
@@ -55,14 +55,14 @@ See [Hardware guide](docs/HARDWARE.md). Reference hardware:
 ## Security notes
 
 - OAuth credentials, refresh tokens, local config and photos must never be committed.
-- The Flask app has settings and Google Photos endpoints and therefore runs on loopback only by default.
+- The Flask app has settings/Google Photos endpoints and therefore runs on loopback only by default.
 - The production service uses Gunicorn, not Flask's development server.
 - The reference OAuth callback uses localhost HTTP. The installer enables OAuthlib's local HTTP exception only for the loopback-only service. Never reuse that exception for a LAN/public service.
 - Disk swap is an emergency fallback, not extra RAM; frequent writes are slow and increase microSD wear.
 
-## Release validation
+## Status
 
-The source payload is imported from the working Raspberry Pi reference deployment. Complete a clean-image test for each release and review Google Photos API/OAuth policy changes. See [release checklist](docs/RELEASE_CHECKLIST.md).
+The source payload is the tested app snapshot imported from the Raspberry Pi reference deployment. The project still requires a clean-image test on each release and review of Google Photos API/OAuth policy changes. See `docs/RELEASE_CHECKLIST.md`.
 
 ## License
 

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#090b10">
+  <title>Digital Photo Frame</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261206-final1">
+</head>
+<body class="frame">
+  <main id="stage" class="stage">
+    <div id="ambient" class="ambient" aria-hidden="true"></div>
+    <img id="photoA" class="photo visible" alt="Selected Google Photos image" decoding="async" draggable="false">
+    <img id="photoB" class="photo" alt="" decoding="async" draggable="false">
+    <div class="shade" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div id="weather" class="weather" hidden aria-live="polite">
+        <span id="weatherIcon" class="weather-icon" aria-hidden="true"></span>
+        <span class="weather-copy">
+          <span id="weatherMain" class="weather-main"></span>
+          <span id="weatherDetail" class="weather-detail"></span>
+        </span>
+      </div>
+    </header>
+
+    <footer class="bottom">
+      <div class="date-block">
+        <div id="weekday" class="weekday"></div>
+        <div id="date" class="date"></div>
+      </div>
+      <time id="clock" class="clock">--:--</time>
+    </footer>
+
+    <nav class="controls" aria-label="Slideshow controls">
+      <button id="prev" aria-label="Previous photo">‹</button>
+      <button id="play" aria-label="Pause slideshow">Ⅱ</button>
+      <button id="next" aria-label="Next photo">›</button>
+      <a href="/settings" aria-label="Settings">⚙</a>
+    </nav>
+
+    <div id="sleepScreen" class="sleep-screen"><div>Good night</div><small>Touch anywhere to wake</small></div>
+    <div id="empty" class="empty" hidden>
+      <div class="empty-card">
+        <div class="empty-mark" aria-hidden="true">✦</div>
+        <h1>Your moments, beautifully displayed.</h1>
+        <p id="emptyMessage">Connect Google Photos and choose the memories you want to see. Photos stream online and are not stored on this Raspberry Pi.</p>
+        <a href="/settings">Open settings</a>
+      </div>
+    </div>
+  </main>
+  <script src="/static/frame.js?v=20261206-final1"></script>
+</body>
+</html>

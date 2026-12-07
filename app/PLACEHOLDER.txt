@@ -1,1 +1,0 @@
-This is not an application implementation. The validated PiFrame app/server.py, templates and static assets must be imported from the tested Raspberry Pi deployment before public one-command installation can work.

@@ -1,7 +1,8 @@
 """Production WSGI entry point for PiFrame.
 
-This is a local kiosk application. Bind only to loopback. Use SSH or
-Raspberry Pi Connect for remote administration, not direct LAN exposure.
+The kiosk is a local application. Keep this service on loopback only; remote
+administration should use SSH/Raspberry Pi Connect rather than exposing the
+settings, Google Picker and media endpoints to the LAN.
 """
 from __future__ import annotations
 
@@ -13,8 +14,8 @@ from flask import abort, request
 
 from server import app
 
-# The installer creates this stable key under /etc/piframe/piframe.env.
-# It must never be committed to Git.
+# Persist the Flask session key outside the public repository. The installer
+# generates PIFRAME_SECRET_KEY in /etc/piframe/piframe.env.
 app.secret_key = os.environ.get("PIFRAME_SECRET_KEY") or app.secret_key
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -23,16 +24,14 @@ app.config.update(
     MAX_CONTENT_LENGTH=1 * 1024 * 1024,
 )
 
-ALLOWED_HOSTS = {
-    item.strip().lower()
-    for item in os.environ.get(
-        "PIFRAME_ALLOWED_HOSTS", "localhost,127.0.0.1,::1"
-    ).split(",")
-    if item.strip()
+_ALLOWED_HOSTS = {
+    host.strip().lower()
+    for host in os.environ.get("PIFRAME_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+    if host.strip()
 }
 
 
-def is_loopback(address: str | None) -> bool:
+def _is_loopback(address: str | None) -> bool:
     if not address:
         return False
     try:
@@ -46,33 +45,32 @@ def is_loopback(address: str | None) -> bool:
 
 @app.before_request
 def enforce_local_only_and_same_origin_posts():
-    # Defence in depth: even if somebody changes the Gunicorn bind address,
-    # the app rejects requests not arriving from a loopback client.
-    if not is_loopback(request.remote_addr):
+    """Fail closed if the app is accidentally exposed beyond loopback."""
+    if not _is_loopback(request.remote_addr):
         abort(403)
 
-    hostname = urlsplit("//" + request.host).hostname
-    if not hostname or hostname.lower() not in ALLOWED_HOSTS:
+    request_host = urlsplit("//" + request.host).hostname
+    if not request_host or request_host.lower() not in _ALLOWED_HOSTS:
         abort(400)
 
-    # Settings and Google Picker POSTs are browser-originated. Reject a
-    # cross-origin POST to reduce CSRF risk. Local command-line clients without
-    # an Origin header remain usable on loopback.
+    # Browser POSTs must originate from this exact local origin. This helps
+    # prevent cross-site requests to settings and Google Picker endpoints.
     if request.method not in {"GET", "HEAD", "OPTIONS", "TRACE"}:
         origin = request.headers.get("Origin")
         if origin:
-            parsed = urlsplit(origin)
-            origin_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            parsed_origin = urlsplit(origin)
+            origin_port = parsed_origin.port or (443 if parsed_origin.scheme == "https" else 80)
+            current_port = request.environ.get("SERVER_PORT")
             try:
-                server_port = int(request.environ.get("SERVER_PORT", "80"))
-            except ValueError:
-                server_port = 80 if request.scheme == "http" else 443
+                current_port = int(current_port)
+            except (TypeError, ValueError):
+                current_port = 80 if request.scheme == "http" else 443
             if (
-                parsed.scheme != request.scheme
-                or not parsed.hostname
-                or parsed.hostname.lower() != hostname.lower()
-                or parsed.hostname.lower() not in ALLOWED_HOSTS
-                or origin_port != server_port
+                parsed_origin.scheme != request.scheme
+                or not parsed_origin.hostname
+                or parsed_origin.hostname.lower() not in _ALLOWED_HOSTS
+                or parsed_origin.hostname.lower() != request_host.lower()
+                or origin_port != current_port
             ):
                 abort(403)
         elif request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
@@ -91,8 +89,6 @@ def add_security_headers(response):
         "script-src 'self'; connect-src 'self'; object-src 'none'; "
         "base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
     )
-    if request.path.startswith("/api/") or request.path in {
-        "/settings", "/google/connect", "/oauth2callback"
-    }:
+    if request.path.startswith("/api/") or request.path in {"/settings", "/google/connect", "/oauth2callback"}:
         response.headers["Cache-Control"] = "no-store"
     return response

@@ -7,15 +7,9 @@ SWAP_TOTAL_KB="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)"
 SWAP_FREE_KB="$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)"
 AVAILABLE_MB=$((AVAILABLE_KB / 1024))
 SWAP_USED_MB=$(((SWAP_TOTAL_KB - SWAP_FREE_KB) / 1024))
-
-if (( AVAILABLE_KB < 81920 )); then
-  LEVEL=critical
-elif (( AVAILABLE_KB < 143360 )); then
-  LEVEL=warning
-else
-  LEVEL=normal
-fi
-
+if (( AVAILABLE_KB < 81920 )); then LEVEL=critical
+elif (( AVAILABLE_KB < 143360 )); then LEVEL=warning
+else LEVEL=normal; fi
 PREVIOUS=""
 [[ -r "$STATE_FILE" ]] && PREVIOUS="$(cat "$STATE_FILE")"
 printf '%s' "$LEVEL" > "$STATE_FILE"
