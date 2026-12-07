@@ -1,0 +1,33 @@
+[Unit]
+Description=PiFrame online-first photo frame backend (Gunicorn)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@PIFRAME_USER@
+Group=@PIFRAME_USER@
+WorkingDirectory=/home/@PIFRAME_USER@/piframe/app
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/piframe/piframe.env
+ExecStart=/home/@PIFRAME_USER@/piframe/.venv/bin/gunicorn --chdir /home/@PIFRAME_USER@/piframe/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --bind [::1]:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/@PIFRAME_USER@/piframe
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
