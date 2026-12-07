@@ -1,26 +1,20 @@
 # PiFrame — Raspberry Pi Digital Photo Frame
 
-PiFrame is a fullscreen, online-first digital photo frame designed and validated on a Raspberry Pi 3 Model B+ running Raspberry Pi OS (64-bit) Trixie.
-
-It displays selected Google Photos through the Google Photos Picker API, without maintaining a local photo library. The web UI includes a fullscreen slideshow, portrait-friendly ambient background treatment, clock, date and weather.
-
-> **Hardware-specific note:** The reference build uses a Raspberry Pi 3B+, a 7-inch HDMI touchscreen at 1024×600, Wi-Fi and a separately powered display. Other Raspberry Pi models and displays may work, but are not the validated target.
+PiFrame is a fullscreen, online-first photo frame for Raspberry Pi 3B+ and Raspberry Pi OS 64-bit (Trixie). It uses Google Photos Picker to let the user select media, streams images on demand, and presents a clock, date, weather and portrait-friendly ambient background.
 
 ## Features
 
-- Google Photos Picker API integration (user selects albums/photos in Google's consent flow).
-- Online-only image delivery: photographs are streamed through the PiFrame backend; images are not intentionally archived on the Pi.
-- Fullscreen Chromium kiosk, launched separately from the Flask backend.
-- Portrait photograph presentation with ambient blurred backdrop.
-- Clock, date and IP-geolocated weather panel.
-- Systemd-managed backend with restart-on-failure.
-- Labwc desktop autostart for the kiosk launcher.
-- Optional passive memory monitor (logs thresholds; never kills/restarts applications).
-- Raspberry Pi native `rpi-swap` support; optional extra low-priority swap file.
+- Google Photos Picker integration (each user configures their own Google Cloud OAuth client).
+- Online-first photo streaming; the application does not intentionally archive photo originals on the Pi.
+- Fullscreen Chromium kiosk with automatic browser recovery.
+- Portrait photos with ambient blurred background, date/time and weather.
+- One-worker/four-thread Gunicorn WSGI backend, bound to localhost only.
+- Systemd service and optional passive memory monitor; monitor logs but never restarts or kills processes.
+- Native Raspberry Pi ZRAM management is preserved; optional 1 GiB low-priority swap file can be enabled at install time.
 
-## Quick install
+## Quick installation
 
-Start with a fresh Raspberry Pi OS **64-bit** installation. Connect to the network, open a terminal, then:
+Use Raspberry Pi OS **64-bit Desktop** on a Raspberry Pi 3B+. The installer does not flash the SD card or install a complete desktop environment. First boot the desktop and connect to the network, then:
 
 ```bash
 sudo apt update
@@ -31,62 +25,45 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-The repository currently contains the installer and documentation scaffold. **The validated application source is not yet committed**, so the installer intentionally stops until `app/server.py`, its templates/static assets, and the tested dependency manifest are added. See [Application source import](#application-source-import) below. The installer does not include or create Google OAuth client secrets. Follow [Google Photos setup](docs/GOOGLE_PHOTOS.md) after the app source is published.
+The application source archive is stored at `release/piframe-app-source.tar.gz`; `install.sh` extracts it and installs the Python application. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
 
-After setup, reboot when prompted. The frame UI is served locally at:
-
-`http://127.0.0.1:5000/`
+The kiosk opens `http://localhost:5000/` and Gunicorn binds only to `127.0.0.1` and `::1`. Do not expose port 5000 to your LAN or the internet. Use SSH or Raspberry Pi Connect for remote administration.
 
 ## Hardware
 
-See [Hardware guide](docs/HARDWARE.md) for the validated parts and suggested upgrades.
+See [Hardware guide](docs/HARDWARE.md). Reference hardware:
 
-Minimum reference hardware:
-- Raspberry Pi 3 Model B+ (1 GB RAM)
-- Reliable 5.1 V / 2.5 A micro-USB power supply and short, good-quality cable
-- microSD card, 32 GB or larger recommended
-- HDMI display; reference screen is 7-inch, 1024×600, landscape
-- Wi-Fi network
-- Optional USB keyboard/mouse for initial setup
-
-A display with its own stable power supply is recommended. Do not power the Pi and a high-current display from an underspecified supply.
+- Raspberry Pi 3 Model B+ (1 GB RAM).
+- 7-inch HDMI touchscreen, 1024×600, landscape; USB connection for touch if required.
+- Reliable 5.1 V / 2.5 A micro-USB power supply and short, good-quality cable.
+- 32 GB or larger high-endurance microSD card.
+- Wi-Fi or Ethernet and internet access.
+- Separate regulated display power where required.
+- Ventilated case/heatsink; optional quiet 5 V fan if temperatures justify it.
 
 ## Documentation
 
 - [Installation and operations](docs/INSTALLATION.md)
-- [Hardware guide and BOM](docs/HARDWARE.md)
-- [Google Photos OAuth/Pick­er setup](docs/GOOGLE_PHOTOS.md)
-- [Memory, swap and performance](docs/MEMORY.md)
+- [Hardware and suggested upgrades](docs/HARDWARE.md)
+- [Google Photos OAuth setup](docs/GOOGLE_PHOTOS.md)
+- [Memory and swap](docs/MEMORY.md)
+- [Network security and WSGI](docs/NETWORK_SECURITY.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Security and privacy](SECURITY.md)
+- [Security policy](SECURITY.md)
+- [First public release checklist](docs/RELEASE_CHECKLIST.md)
 
-## Important deployment notes
+## Security notes
 
-1. **Google API access changes:** Google Photos API policies and OAuth verification requirements can change. Review Google's current documentation and the project guide before creating credentials.
-2. **OAuth transport:** The reference development build used a localhost OAuth callback. Never expose the OAuth callback endpoint to an untrusted network. Do not enable insecure OAuth transport globally on a public-facing service.
-3. **Weather:** Weather is best-effort and requires internet access and a geolocation/weather provider. Provider availability, rate limits and terms may change.
-4. **No secrets in Git:** Never commit OAuth client secrets, refresh tokens, API keys, personal photos, local configuration or logs.
-5. **Power matters:** Historical undervoltage can cause unstable boots and application failures. Use an adequate power supply before diagnosing software.
-6. **microSD swap:** Disk swap is slow and increases writes. Prefer ZRAM; use additional file-backed swap only as an emergency fallback.
+- OAuth credentials, refresh tokens, local config and photos must never be committed.
+- The Flask app has settings and Google Photos endpoints and therefore runs on loopback only by default.
+- The production service uses Gunicorn, not Flask's development server.
+- The reference OAuth callback uses localhost HTTP. The installer enables OAuthlib's local HTTP exception only for the loopback-only service. Never reuse that exception for a LAN/public service.
+- Disk swap is an emergency fallback, not extra RAM; frequent writes are slow and increase microSD wear.
 
-## Installation model
+## Release validation
 
-`install.sh` installs dependencies, creates an isolated Python virtual environment, installs Python requirements, deploys systemd units and configures the kiosk startup entry for the logged-in user. It preserves existing application data and refuses to overwrite OAuth secrets.
-
-The app source in `app/` is intentionally separate from operating-system setup. Review the code and configuration before running the installer on a device.
-
-## Application source import
-
-Before using the one-command installation on a fresh device, import the complete tested application from the working Raspberry Pi deployment:
-
-- `app/server.py`
-- `app/templates/`
-- `app/static/`
-- the exact `requirements.txt` from the device
-- required app scripts/config templates, after removing local paths and secrets
-
-For example, from the Pi, review and copy the source into a clean clone of this repository. Do not copy `.venv/`, `credentials.json`, `token.json`, personal config, logs, caches or local photos. Compare the app source to the currently working version, then commit and test the complete tree on a fresh microSD card. The repository's `app/PLACEHOLDER.txt` is an explicit marker, not runnable code.
+The source payload is imported from the working Raspberry Pi reference deployment. Complete a clean-image test for each release and review Google Photos API/OAuth policy changes. See [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License
 
-Choose and add the license appropriate for your intended distribution before accepting external contributions. Until a license file is added, standard copyright applies and reuse is not automatically granted.
+A license must be selected and added by the repository owner before accepting third-party code or granting reuse rights.
