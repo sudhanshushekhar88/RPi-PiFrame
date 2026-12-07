@@ -8,7 +8,7 @@
 - Chromium package available in the Raspberry Pi OS repositories
 - Network connection for Google Photos and weather
 
-The installer checks for arm64 and a Debian/Raspberry Pi OS family. It does not flash an SD card or install a desktop environment.
+The installer checks for arm64 and a Debian/Raspberry Pi OS family. It does not flash an SD card or install a desktop environment. The backend listens on IPv4 loopback (`127.0.0.1:5000`) only; IPv6 may be disabled without preventing service startup.
 
 ## Fresh OS preparation
 
