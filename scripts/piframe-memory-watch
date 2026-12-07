@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Passive observer. Logs threshold transitions; never kills/restarts processes.
+set -Eeuo pipefail
+STATE_FILE=/run/piframe-memory-watch.state
+AVAILABLE_KB="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
+SWAP_TOTAL_KB="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)"
+SWAP_FREE_KB="$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)"
+AVAILABLE_MB=$((AVAILABLE_KB / 1024))
+SWAP_USED_MB=$(((SWAP_TOTAL_KB - SWAP_FREE_KB) / 1024))
+
+if (( AVAILABLE_KB < 81920 )); then
+  LEVEL=critical
+elif (( AVAILABLE_KB < 143360 )); then
+  LEVEL=warning
+else
+  LEVEL=normal
+fi
+
+PREVIOUS=""
+[[ -r "$STATE_FILE" ]] && PREVIOUS="$(cat "$STATE_FILE")"
+printf '%s' "$LEVEL" > "$STATE_FILE"
+if [[ "$LEVEL" != "$PREVIOUS" ]]; then
+  case "$LEVEL" in
+    critical) logger -p daemon.crit -t piframe-memory-watch "CRITICAL: MemAvailable=${AVAILABLE_MB}MiB; swap_used=${SWAP_USED_MB}MiB. No process was restarted." ;;
+    warning) logger -p daemon.warning -t piframe-memory-watch "LOW MEMORY: MemAvailable=${AVAILABLE_MB}MiB; swap_used=${SWAP_USED_MB}MiB. No process was restarted." ;;
+    normal) logger -p daemon.info -t piframe-memory-watch "Memory back to normal: MemAvailable=${AVAILABLE_MB}MiB; swap_used=${SWAP_USED_MB}MiB." ;;
+  esac
+fi
