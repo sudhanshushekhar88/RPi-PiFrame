@@ -54,9 +54,9 @@ Never commit OAuth client files, client secrets, access/refresh tokens, local co
 
 ## Local OAuth callback security
 
-The reference app uses a localhost HTTP callback. The installer sets `OAUTHLIB_INSECURE_TRANSPORT=1` only for the loopback-only Gunicorn process. The production service binds to `127.0.0.1` and `::1`, and its WSGI layer rejects non-loopback clients and unexpected hosts.
+The reference app uses a localhost HTTP callback. The installer sets `OAUTHLIB_INSECURE_TRANSPORT=1` only for the loopback-only Gunicorn process. The production service binds to IPv4 loopback at `127.0.0.1:5000`; it does not open an IPv6 listener. Its WSGI layer rejects non-loopback clients and unexpected hosts, and requires a same-origin `Origin` header on every state-changing request.
 
-Do not bind port 5000 to `0.0.0.0`, a LAN address or the public internet while using this local HTTP exception. For any remote/LAN-facing deployment, design a separate authenticated HTTPS setup and remove the insecure-transport exception.
+Do not bind port 5000 to `0.0.0.0`, a LAN address or the public internet while using this local HTTP exception. IPv6 loopback is not required. PiFrame is designed as a local kiosk, not a LAN-facing service. Any remote deployment requires a separately designed authenticated HTTPS setup and removal of the insecure-transport exception.
 
 ## Online-only image delivery
 
