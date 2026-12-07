@@ -1,13 +1,12 @@
-# PiFrame application source
+# PiFrame application package
 
-This directory must contain the validated application implementation:
+This directory contains the application implementation used by the installer:
 
-- `server.py`
-- `templates/`
-- `static/`
+- `server.py` — Flask routes and Google Photos Picker integration.
+- `wsgi.py` — production request filtering and security headers.
+- `templates/` — dashboard and settings pages.
+- `static/` — browser-side JavaScript and stylesheets.
 
-The source for the verified device is currently maintained on the Raspberry Pi at `local PiFrame application directory/`.
+Runtime configuration and OAuth state are created on the device and must not be committed. In particular, keep `credentials.json`, `token.json`, `config.json`, and the contents of `cache/` private. The Picker session file and selected-photo metadata are runtime data, not source files.
 
-**Do not replace this application with a placeholder.** Before the public one-command installer is ready, publish the tested app source from the device into this directory, after reviewing it for personal identifiers, secrets, hard-coded LAN addresses, and local paths.
-
-The installer deliberately aborts if `app/server.py` is missing.
+The web service is intended to run through the production WSGI entry point on loopback only.
