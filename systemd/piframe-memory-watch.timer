@@ -1,0 +1,11 @@
+[Unit]
+Description=Check PiFrame memory pressure every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=1min
+Unit=piframe-memory-watch.service
+
+[Install]
+WantedBy=timers.target
