@@ -1,91 +1,108 @@
 #!/usr/bin/env bash
-# PiFrame installer for Raspberry Pi OS 64-bit (arm64).
-# Usage: sudo ./install.sh
+# PiFrame installer for Raspberry Pi OS 64-bit / Raspberry Pi 3B+.
+# Run from a normal desktop-user shell: sudo ./install.sh
 set -Eeuo pipefail
 
-APP_USER="${SUDO_USER:-${USER}}"
-APP_HOME="/home/${APP_USER}/piframe"
-REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-VENV="${APP_HOME}/.venv"
-SYSTEMD_DIR="/etc/systemd/system"
+APP_USER=$SUDO_USER
+if [[ -z "$APP_USER" ]]; then APP_USER=$USER; fi
+REPO_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
+APP_HOME="/home/$APP_USER/piframe"
+VENV="$APP_HOME/.venv"
+ENV_FILE=/etc/piframe/piframe.env
+SOURCE_STAGE=
+SOURCE_DIR=$REPO_DIR
 
 log() { printf '\n[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
-need_root() { [[ $EUID -eq 0 ]] || die "Run with sudo: sudo ./install.sh"; }
 ask_yes_no() {
-  local prompt="$1" default="${2:-N}" answer
-  [[ "$default" == "Y" ]] && prompt+=" [Y/n] " || prompt+=" [y/N] "
+  local prompt=$1 default=$2 answer
+  if [[ "$default" == Y ]]; then prompt="$prompt [Y/n] "; else prompt="$prompt [y/N] "; fi
   read -r -p "$prompt" answer || true
-  answer="${answer:-$default}"
+  if [[ -z "$answer" ]]; then answer=$default; fi
   [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]
 }
 
-need_root
-[[ -n "$APP_USER" && "$APP_USER" != "root" ]] || die "Run from the intended desktop user's account using sudo."
+[[ $EUID -eq 0 ]] || die "Run with sudo: sudo ./install.sh"
+[[ -n "$APP_USER" && "$APP_USER" != root ]] || die "Run from the intended non-root desktop account."
 id "$APP_USER" >/dev/null 2>&1 || die "User $APP_USER does not exist."
 [[ -d "/home/$APP_USER" ]] || die "Expected /home/$APP_USER not found."
-[[ -f "$REPO_DIR/app/server.py" ]] || die "Application source missing: app/server.py. Import the tested app source before installing."
-[[ -f "$REPO_DIR/requirements.txt" ]] || die "requirements.txt is missing."
-grep -qE '^[[:space:]]*[A-Za-z0-9_.-]+([<=>!~].*)?$' "$REPO_DIR/requirements.txt" || die "requirements.txt appears empty. Populate it from the tested virtual environment before release."
 
-ARCH="$(dpkg --print-architecture)"
-[[ "$ARCH" == "arm64" ]] || die "This release targets Raspberry Pi OS 64-bit (arm64). Detected: $ARCH"
-[[ -r /etc/os-release ]] || die "Cannot identify operating system."
+# Prefer a source tree for developers. For release installs, extract the
+# versioned source archive; no private configuration is stored in that archive.
+if [[ ! -f "$SOURCE_DIR/app/server.py" && -f "$REPO_DIR/release/piframe-app-source.tar.gz" ]]; then
+  SOURCE_STAGE=$(mktemp -d)
+  trap 'if [[ -n "$SOURCE_STAGE" ]]; then rm -rf "$SOURCE_STAGE"; fi' EXIT
+  tar -tzf "$REPO_DIR/release/piframe-app-source.tar.gz" >/dev/null || die "Source archive is corrupt."
+  tar --no-same-owner -xzf "$REPO_DIR/release/piframe-app-source.tar.gz" -C "$SOURCE_STAGE"
+  SOURCE_DIR=$SOURCE_STAGE
+fi
+[[ -f "$SOURCE_DIR/app/server.py" && -f "$SOURCE_DIR/app/wsgi.py" ]] || die "Complete application source is missing (app/server.py and app/wsgi.py)."
+[[ -f "$SOURCE_DIR/app/templates/index.html" && -f "$SOURCE_DIR/app/static/frame.js" ]] || die "App templates/static assets are missing."
+[[ -s "$SOURCE_DIR/requirements.txt" ]] || die "requirements.txt is empty."
+
 . /etc/os-release
-case "${ID:-}" in raspbian|debian) ;; *) die "Unsupported OS: ${PRETTY_NAME:-unknown}";; esac
+[[ "$ID" == debian || "$ID" == raspbian ]] || die "Unsupported OS: $PRETTY_NAME"
+[[ "$(dpkg --print-architecture)" == arm64 ]] || die "Raspberry Pi OS 64-bit (arm64) is required."
 
-log "PiFrame installer"
-echo "User: $APP_USER"
-echo "OS: ${PRETTY_NAME:-unknown} ($ARCH)"
-echo "Source: $REPO_DIR"
-echo "The installer will install packages, application files, a venv, systemd units and labwc kiosk autostart."
-echo "It never installs OAuth secrets or uploads photos."
-ask_yes_no "Continue?" Y || exit 0
+log "PiFrame installer: $APP_USER / $PRETTY_NAME"
+echo "Backend bind is loopback-only. Do not expose port 5000 to LAN or internet."
+echo "Google OAuth client secrets and tokens are not included."
+ask_yes_no "Continue with installation?" Y || exit 0
 
-log "Installing system dependencies"
+log "Installing dependencies"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends \
-  python3 python3-venv python3-pip python3-dev build-essential \
-  git curl ca-certificates rsync chromium chromium-common util-linux
-
-if ask_yes_no "Install labwc desktop utilities (only if you already use Raspberry Pi Desktop)?" Y; then
+apt-get install -y --no-install-recommends python3 python3-venv python3-pip python3-dev build-essential git curl ca-certificates rsync openssl chromium chromium-common util-linux
+if ask_yes_no "Install labwc desktop utilities (skip if already configured)?" Y; then
   apt-get install -y --no-install-recommends labwc pcmanfm wlr-randr
 fi
 
-log "Preparing application directory"
+log "Copying application and installer assets without local credentials"
 install -d -o "$APP_USER" -g "$APP_USER" -m 0750 "$APP_HOME"
 if [[ "$REPO_DIR" != "$APP_HOME" ]]; then
-  rsync -a \
-    --exclude '.git/' --exclude '.venv/' --exclude 'credentials.json' \
-    --exclude 'token.json' --exclude 'config.json' --exclude 'photos/' \
-    --exclude 'cache/' --exclude '*.log' \
-    "$REPO_DIR/" "$APP_HOME/"
+  rsync -a --exclude='.git/' --exclude='.venv/' --exclude='credentials.json' --exclude='token.json' --exclude='config.json' --exclude='photos/' --exclude='cache/' --exclude='*.log' --exclude='__pycache__/' "$REPO_DIR/" "$APP_HOME/"
+fi
+if [[ "$SOURCE_DIR" != "$REPO_DIR" ]]; then
+  rsync -a "$SOURCE_DIR/" "$APP_HOME/"
 fi
 chown -R "$APP_USER:$APP_USER" "$APP_HOME"
-[[ -f "$APP_HOME/app/server.py" ]] || die "Missing app/server.py after copy."
-[[ -s "$APP_HOME/requirements.txt" ]] || die "requirements.txt is empty."
 
-log "Creating isolated Python environment"
+log "Creating Python virtual environment"
 if [[ ! -x "$VENV/bin/python" ]]; then
   sudo -u "$APP_USER" python3 -m venv "$VENV"
 fi
 sudo -u "$APP_USER" "$VENV/bin/python" -m pip install --upgrade pip wheel
 sudo -u "$APP_USER" "$VENV/bin/pip" install -r "$APP_HOME/requirements.txt"
 
-log "Preparing runtime directories"
+log "Preparing application data and configuration"
 install -d -o "$APP_USER" -g "$APP_USER" -m 0700 "$APP_HOME/cache" "$APP_HOME/photos"
-install -d -o "$APP_USER" -g "$APP_USER" -m 0750 "/etc/piframe"
-# Preserve an existing config and its secrets. Do not invent an example config.
-if [[ -e "$APP_HOME/config.json" ]]; then
+if [[ ! -e "$APP_HOME/config.json" ]]; then
+  install -o "$APP_USER" -g "$APP_USER" -m 0600 "$APP_HOME/config.example.json" "$APP_HOME/config.json"
+else
   chown "$APP_USER:$APP_USER" "$APP_HOME/config.json"
   chmod 0600 "$APP_HOME/config.json"
 fi
 
-log "Installing backend systemd service"
-cat > "$SYSTEMD_DIR/piframe.service" <<EOF
+log "Creating persistent local session secret"
+install -d -m 0700 /etc/piframe
+touch "$ENV_FILE"
+chmod 0600 "$ENV_FILE"
+if ! grep -q '^PIFRAME_SECRET_KEY=' "$ENV_FILE"; then
+  printf 'PIFRAME_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" >> "$ENV_FILE"
+fi
+if ! grep -q '^OAUTHLIB_INSECURE_TRANSPORT=' "$ENV_FILE"; then
+  # Needed by some OAuthlib localhost callback flows. This is safe only because
+  # Gunicorn binds to loopback and the WSGI layer rejects non-loopback clients.
+  printf 'OAUTHLIB_INSECURE_TRANSPORT=1\n' >> "$ENV_FILE"
+fi
+if ! grep -q '^PIFRAME_ALLOWED_HOSTS=' "$ENV_FILE"; then
+  printf 'PIFRAME_ALLOWED_HOSTS=localhost,127.0.0.1,::1\n' >> "$ENV_FILE"
+fi
+
+log "Installing hardened Gunicorn backend"
+cat > /etc/systemd/system/piframe.service <<UNIT
 [Unit]
-Description=PiFrame online-first digital photo frame backend
+Description=PiFrame online-first photo frame backend (Gunicorn)
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=300
@@ -95,27 +112,38 @@ StartLimitBurst=5
 Type=simple
 User=$APP_USER
 Group=$APP_USER
-WorkingDirectory=$APP_HOME
+WorkingDirectory=$APP_HOME/app
 Environment=PYTHONUNBUFFERED=1
-EnvironmentFile=-/etc/piframe/piframe.env
-ExecStart=$VENV/bin/python $APP_HOME/app/server.py
+EnvironmentFile=$ENV_FILE
+ExecStart=$VENV/bin/gunicorn --chdir $APP_HOME/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --bind [::1]:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
 Restart=on-failure
 RestartSec=10
-TimeoutStopSec=15
-KillSignal=SIGINT
+TimeoutStopSec=20
+KillSignal=SIGTERM
 UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=$APP_HOME
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target
-EOF
+UNIT
 
 log "Installing passive memory monitor"
 install -m 0755 "$APP_HOME/scripts/piframe-memory-watch" /usr/local/bin/piframe-memory-watch
-install -m 0644 "$APP_HOME/systemd/piframe-memory-watch.service" "$SYSTEMD_DIR/piframe-memory-watch.service"
-install -m 0644 "$APP_HOME/systemd/piframe-memory-watch.timer" "$SYSTEMD_DIR/piframe-memory-watch.timer"
+install -m 0644 "$APP_HOME/systemd/piframe-memory-watch.service" /etc/systemd/system/piframe-memory-watch.service
+install -m 0644 "$APP_HOME/systemd/piframe-memory-watch.timer" /etc/systemd/system/piframe-memory-watch.timer
 
-log "Installing kiosk launcher"
+log "Installing labwc kiosk autostart"
 install -d -o "$APP_USER" -g "$APP_USER" -m 0755 "/home/$APP_USER/.config/labwc"
+chmod 0755 "$APP_HOME/scripts/kiosk-launcher.sh"
 AUTOSTART="/home/$APP_USER/.config/labwc/autostart"
 touch "$AUTOSTART"
 if ! grep -Fq "$APP_HOME/scripts/kiosk-launcher.sh" "$AUTOSTART"; then
@@ -123,18 +151,15 @@ if ! grep -Fq "$APP_HOME/scripts/kiosk-launcher.sh" "$AUTOSTART"; then
 fi
 chown "$APP_USER:$APP_USER" "$AUTOSTART"
 chmod 0644 "$AUTOSTART"
-chmod 0755 "$APP_HOME/scripts/kiosk-launcher.sh"
 
-log "Enabling services"
 systemctl daemon-reload
-systemctl enable piframe.service
-systemctl enable piframe-memory-watch.timer
+systemctl enable piframe.service piframe-memory-watch.timer
 
-log "Optional swap"
+log "Optional emergency disk swap"
 if command -v rpi-swap >/dev/null 2>&1; then
-  echo "rpi-swap detected; existing ZRAM/writeback configuration is preserved."
+  echo "Native rpi-swap found; existing ZRAM/writeback settings are preserved."
 fi
-if ask_yes_no "Create an additional 1 GiB low-priority /var/swap-extra file?" N; then
+if ask_yes_no "Create optional 1 GiB /var/swap-extra (priority 10)?" N; then
   if [[ ! -e /var/swap-extra ]]; then
     fallocate -l 1G /var/swap-extra
     chmod 600 /var/swap-extra
@@ -146,15 +171,14 @@ if ask_yes_no "Create an additional 1 GiB low-priority /var/swap-extra file?" N;
   systemctl daemon-reload
 fi
 
-log "Installer finished"
 cat <<EOF
 
-Next:
-  1. Follow docs/GOOGLE_PHOTOS.md to configure your own OAuth client and token.
-  2. Start backend: sudo systemctl enable --now piframe.service
-  3. Verify: curl -i http://127.0.0.1:5000/health
-  4. Log into the labwc desktop; kiosk starts from the user autostart file.
-  5. Reboot once to verify persistent startup and swap.
+Installation complete.
+1. Configure your own Google OAuth client as described in docs/GOOGLE_PHOTOS.md.
+2. Keep credentials.json and token.json private (mode 0600, service-user ownership).
+3. Start backend: sudo systemctl enable --now piframe.service
+4. Test locally: curl -i http://127.0.0.1:5000/health
+5. Reboot/log into labwc to verify kiosk autostart.
 
-Secrets/tokens are not created, copied or uploaded by this installer.
+Gunicorn is loopback-only. Use SSH or Raspberry Pi Connect for remote administration.
 EOF
