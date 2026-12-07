@@ -29,6 +29,7 @@ _ALLOWED_HOSTS = {
     for host in os.environ.get("PIFRAME_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
     if host.strip()
 }
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def _is_loopback(address: str | None) -> bool:
@@ -45,7 +46,7 @@ def _is_loopback(address: str | None) -> bool:
 
 @app.before_request
 def enforce_local_only_and_same_origin_posts():
-    """Fail closed if the app is accidentally exposed beyond loopback."""
+    """Fail closed unless requests are local and unsafe requests are same-origin."""
     if not _is_loopback(request.remote_addr):
         abort(403)
 
@@ -53,27 +54,40 @@ def enforce_local_only_and_same_origin_posts():
     if not request_host or request_host.lower() not in _ALLOWED_HOSTS:
         abort(400)
 
-    # Browser POSTs must originate from this exact local origin. This helps
-    # prevent cross-site requests to settings and Google Picker endpoints.
-    if request.method not in {"GET", "HEAD", "OPTIONS", "TRACE"}:
+    # Require Origin on every state-changing request. Browser cross-origin
+    # POSTs carry Origin; rejecting an absent header also closes the curl/API
+    # bypass. This app is intentionally a browser UI, not a public API.
+    if request.method not in _SAFE_METHODS:
         origin = request.headers.get("Origin")
-        if origin:
-            parsed_origin = urlsplit(origin)
-            origin_port = parsed_origin.port or (443 if parsed_origin.scheme == "https" else 80)
-            current_port = request.environ.get("SERVER_PORT")
-            try:
-                current_port = int(current_port)
-            except (TypeError, ValueError):
-                current_port = 80 if request.scheme == "http" else 443
-            if (
-                parsed_origin.scheme != request.scheme
-                or not parsed_origin.hostname
-                or parsed_origin.hostname.lower() not in _ALLOWED_HOSTS
-                or parsed_origin.hostname.lower() != request_host.lower()
-                or origin_port != current_port
-            ):
-                abort(403)
-        elif request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+        if not origin:
+            abort(403)
+
+        parsed_origin = urlsplit(origin)
+        try:
+            origin_port = parsed_origin.port
+        except ValueError:
+            abort(403)
+
+        if (
+            parsed_origin.scheme not in {"http", "https"}
+            or not parsed_origin.hostname
+            or parsed_origin.username is not None
+            or parsed_origin.password is not None
+            or parsed_origin.path not in {"", "/"}
+            or parsed_origin.query
+            or parsed_origin.fragment
+            or parsed_origin.hostname.lower() not in _ALLOWED_HOSTS
+            or parsed_origin.hostname.lower() != request_host.lower()
+        ):
+            abort(403)
+
+        origin_port = origin_port or (443 if parsed_origin.scheme == "https" else 80)
+        try:
+            current_port = int(request.environ.get("SERVER_PORT", ""))
+        except (TypeError, ValueError):
+            current_port = 80 if request.scheme == "http" else 443
+
+        if parsed_origin.scheme != request.scheme or origin_port != current_port:
             abort(403)
 
 
