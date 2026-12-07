@@ -12,7 +12,7 @@ Group=@PIFRAME_USER@
 WorkingDirectory=/home/@PIFRAME_USER@/piframe/app
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/piframe/piframe.env
-ExecStart=/home/@PIFRAME_USER@/piframe/.venv/bin/gunicorn --chdir /home/@PIFRAME_USER@/piframe/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --bind [::1]:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
+ExecStart=/home/@PIFRAME_USER@/piframe/.venv/bin/gunicorn --chdir /home/@PIFRAME_USER@/piframe/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=20
