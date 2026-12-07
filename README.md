@@ -31,7 +31,7 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-The installer is interactive and asks before installing optional components. It does not include or create Google OAuth client secrets. Follow [Google Photos setup](docs/GOOGLE_PHOTOS.md), place your own OAuth client file at the path requested by the setup instructions, and complete authorization locally.
+The repository currently contains the installer and documentation scaffold. **The validated application source is not yet committed**, so the installer intentionally stops until `app/server.py`, its templates/static assets, and the tested dependency manifest are added. See [Application source import](#application-source-import) below. The installer does not include or create Google OAuth client secrets. Follow [Google Photos setup](docs/GOOGLE_PHOTOS.md) after the app source is published.
 
 After setup, reboot when prompted. The frame UI is served locally at:
 
@@ -74,6 +74,18 @@ A display with its own stable power supply is recommended. Do not power the Pi a
 `install.sh` installs dependencies, creates an isolated Python virtual environment, installs Python requirements, deploys systemd units and configures the kiosk startup entry for the logged-in user. It preserves existing application data and refuses to overwrite OAuth secrets.
 
 The app source in `app/` is intentionally separate from operating-system setup. Review the code and configuration before running the installer on a device.
+
+## Application source import
+
+Before using the one-command installation on a fresh device, import the complete tested application from the working Raspberry Pi deployment:
+
+- `app/server.py`
+- `app/templates/`
+- `app/static/`
+- the exact `requirements.txt` from the device
+- required app scripts/config templates, after removing local paths and secrets
+
+For example, from the Pi, review and copy the source into a clean clone of this repository. Do not copy `.venv/`, `credentials.json`, `token.json`, personal config, logs, caches or local photos. Compare the app source to the currently working version, then commit and test the complete tree on a fresh microSD card. The repository's `app/PLACEHOLDER.txt` is an explicit marker, not runnable code.
 
 ## License
 
