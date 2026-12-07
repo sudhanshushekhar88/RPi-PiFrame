@@ -1,11 +1,13 @@
 {
-  "city": "",
-  "country": "",
   "latitude": null,
   "longitude": null,
-  "temperature_unit": "C",
-  "clock_format": "24h",
-  "slideshow_interval_seconds": 30,
-  "ambient_background": true,
-  "photo_storage": "none"
+  "location_label": "",
+  "slide_seconds": 30,
+  "transition_ms": 900,
+  "sleep_enabled": false,
+  "sleep_time": "22:30",
+  "wake_time": "06:30",
+  "orientation": "landscape",
+  "weather_location_mode": "ip",
+  "clock_format": "24h"
 }
