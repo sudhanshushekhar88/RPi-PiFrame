@@ -26,7 +26,7 @@ app.config.update(
 
 _ALLOWED_HOSTS = {
     host.strip().lower()
-    for host in os.environ.get("PIFRAME_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").split(",")
+    for host in os.environ.get("PIFRAME_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 }
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
