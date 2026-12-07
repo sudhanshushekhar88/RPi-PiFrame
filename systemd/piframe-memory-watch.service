@@ -1,0 +1,6 @@
+[Unit]
+Description=PiFrame memory monitor (observe only)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/piframe-memory-watch
