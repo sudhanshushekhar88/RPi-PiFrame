@@ -5,7 +5,6 @@ set -Eeuo pipefail
 
 APP_USER="${SUDO_USER:-${USER:-}}"
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SOURCE_STAGE=""
 SOURCE_DIR="$REPO_DIR"
 APP_HOME="/home/${APP_USER}/piframe"
 VENV="${APP_HOME}/.venv"
@@ -25,15 +24,7 @@ ask_yes_no() {
 [[ -n "$APP_USER" && "$APP_USER" != root ]] || die "Run from the intended non-root desktop account."
 id "$APP_USER" >/dev/null 2>&1 || die "User $APP_USER does not exist."
 [[ -d "/home/$APP_USER" ]] || die "Expected /home/$APP_USER not found."
-# The tracked app/ source tree is canonical. The release archive is retained as
-# a fallback for source-only packages that omit app/.
-if [[ ! -f "$SOURCE_DIR/app/server.py" && -f "$REPO_DIR/release/piframe-app-source.tar.gz" ]]; then
-  SOURCE_STAGE="$(mktemp -d)"
-  trap '[[ -n "$SOURCE_STAGE" ]] && rm -rf "$SOURCE_STAGE"' EXIT
-  tar -tzf "$REPO_DIR/release/piframe-app-source.tar.gz" >/dev/null || die "Application source archive is corrupt."
-  tar --no-same-owner -xzf "$REPO_DIR/release/piframe-app-source.tar.gz" -C "$SOURCE_STAGE"
-  SOURCE_DIR="$SOURCE_STAGE"
-fi
+# The tracked app/ directory is the canonical application source.
 [[ -f "$SOURCE_DIR/app/server.py" && -f "$SOURCE_DIR/app/wsgi.py" ]] || die "Application source missing. Expected app/server.py and app/wsgi.py."
 [[ -f "$SOURCE_DIR/app/templates/index.html" && -f "$SOURCE_DIR/app/static/frame.js" ]] || die "Application templates/static assets are incomplete."
 [[ -s "$SOURCE_DIR/requirements.txt" ]] || die "requirements.txt is empty."
@@ -71,11 +62,6 @@ if [[ "$REPO_DIR" != "$APP_HOME" ]]; then
     --exclude 'token.json' --exclude 'config.json' --exclude 'photos/' \
     --exclude 'cache/' --exclude '*.log' --exclude '__pycache__/' \
     "$REPO_DIR/" "$APP_HOME/"
-fi
-# Overlay the application payload after repository scaffolding so the marker
-# file in app/ does not replace the runnable source.
-if [[ "$SOURCE_DIR" != "$REPO_DIR" ]]; then
-  rsync -a "$SOURCE_DIR/" "$APP_HOME/"
 fi
 chown -R "$APP_USER:$APP_USER" "$APP_HOME"
 
