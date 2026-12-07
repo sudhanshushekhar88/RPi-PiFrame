@@ -25,9 +25,8 @@ ask_yes_no() {
 [[ -n "$APP_USER" && "$APP_USER" != root ]] || die "Run from the intended non-root desktop account."
 id "$APP_USER" >/dev/null 2>&1 || die "User $APP_USER does not exist."
 [[ -d "/home/$APP_USER" ]] || die "Expected /home/$APP_USER not found."
-# Source is kept as a versioned release archive in Git so the installer can
-# fetch a single, deterministic application payload. A checked-out source tree
-# also works, which is useful for developers.
+# The tracked app/ source tree is canonical. The release archive is retained as
+# a fallback for source-only packages that omit app/.
 if [[ ! -f "$SOURCE_DIR/app/server.py" && -f "$REPO_DIR/release/piframe-app-source.tar.gz" ]]; then
   SOURCE_STAGE="$(mktemp -d)"
   trap '[[ -n "$SOURCE_STAGE" ]] && rm -rf "$SOURCE_STAGE"' EXIT
@@ -49,7 +48,7 @@ log "PiFrame installer"
 echo "User: $APP_USER"
 echo "OS: ${PRETTY_NAME:-unknown} / $ARCH"
 echo "Target: Raspberry Pi 3B+ reference build"
-echo "Web service will bind to loopback only (127.0.0.1 and ::1)."
+echo "Web service will bind to IPv4 loopback only (127.0.0.1); IPv6 is not required."
 echo "Google OAuth credentials and tokens are not included."
 ask_yes_no "Install PiFrame and required packages?" Y || exit 0
 
@@ -108,7 +107,7 @@ if ! grep -q '^OAUTHLIB_INSECURE_TRANSPORT=' "$ENV_FILE"; then
   printf 'OAUTHLIB_INSECURE_TRANSPORT=1\n' >> "$ENV_FILE"
 fi
 if ! grep -q '^PIFRAME_ALLOWED_HOSTS=' "$ENV_FILE"; then
-  printf 'PIFRAME_ALLOWED_HOSTS=localhost,127.0.0.1,::1\n' >> "$ENV_FILE"
+  printf 'PIFRAME_ALLOWED_HOSTS=localhost,127.0.0.1\n' >> "$ENV_FILE"
 fi
 
 log "Installing production Gunicorn systemd service"
@@ -127,7 +126,7 @@ Group=$APP_USER
 WorkingDirectory=$APP_HOME/app
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=$ENV_FILE
-ExecStart=$VENV/bin/gunicorn --chdir $APP_HOME/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --bind [::1]:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
+ExecStart=$VENV/bin/gunicorn --chdir $APP_HOME/app --workers 1 --threads 4 --bind 127.0.0.1:5000 --timeout 120 --graceful-timeout 15 --access-logfile - --error-logfile - --capture-output wsgi:app
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=20
