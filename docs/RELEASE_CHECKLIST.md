@@ -1,11 +1,10 @@
 # First Public Release Checklist
 
-The repository is a deployment scaffold until the validated application source is imported. Do not tag a runnable release before completing every required item.
+The repository includes the imported application source and deployment tooling. Do not tag a runnable release before completing every required validation item.
 
 ## Application content
-- [ ] Import the tested `app/server.py`.
-- [ ] Import matching `app/templates/` and `app/static/`.
-- [ ] Import exact `requirements.txt` from the tested Pi.
+- [ ] Confirm `app/server.py`, `app/wsgi.py`, `app/templates/` and `app/static/` match the validated device snapshot.
+- [ ] Confirm `requirements.txt` matches the tested Raspberry Pi environment.
 - [ ] Import required non-secret scripts and configuration examples.
 - [ ] Remove personal names, LAN IPs, hostnames, OAuth data and local file paths.
 - [ ] Confirm no photos, tokens, credentials, caches or logs are committed.
