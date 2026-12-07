@@ -25,9 +25,9 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-The application source archive is stored at `release/piframe-app-source.tar.gz`; `install.sh` extracts it and installs the Python application. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
+The application source is tracked under `app/`. A matching versioned snapshot is also stored at `release/piframe-app-source.tar.gz` for source-only packaging; the installer prefers the tracked `app/` tree and uses the archive only as a fallback. The installer creates a local session secret and config, but does not include Google OAuth credentials or tokens. Configure your own OAuth client using [Google Photos setup](docs/GOOGLE_PHOTOS.md).
 
-The kiosk opens `http://localhost:5000/` and Gunicorn binds only to `127.0.0.1` and `::1`. Do not expose port 5000 to your LAN or the internet. Use SSH or Raspberry Pi Connect for remote administration.
+The kiosk opens `http://localhost:5000/`. Gunicorn binds only to IPv4 loopback (`127.0.0.1:5000`); IPv6 loopback is deliberately not required, so systems with IPv6 disabled can start normally. Do not expose port 5000 to your LAN or the internet. Use SSH or Raspberry Pi Connect for remote administration.
 
 ## Hardware
 
