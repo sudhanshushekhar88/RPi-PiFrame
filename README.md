@@ -56,6 +56,7 @@ See [Hardware guide](docs/HARDWARE.md). Reference hardware:
 
 - OAuth credentials, refresh tokens, local config and photos must never be committed.
 - The Flask app has settings/Google Photos endpoints and therefore runs on loopback only by default.
+- Every state-changing request must carry a same-origin `Origin` header; missing or mismatched origins are rejected.
 - The production service uses Gunicorn, not Flask's development server.
 - The reference OAuth callback uses localhost HTTP. The installer enables OAuthlib's local HTTP exception only for the loopback-only service. Never reuse that exception for a LAN/public service.
 - Disk swap is an emergency fallback, not extra RAM; frequent writes are slow and increase microSD wear.
