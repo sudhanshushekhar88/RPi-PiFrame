@@ -1,6 +1,6 @@
 # Publish the PiFrame hardening bundle to GitHub
 
-The ZIP contains the tested app source payload and deployment files. It contains no `credentials.json`, `token.json`, personal `config.json`, photo archive, virtual environment or local logs.
+The repository tracks the tested app source directly under `app/` alongside deployment files. Do not add `credentials.json`, `token.json`, personal `config.json`, photo archives, virtual environments or local logs.
 
 ## On macOS
 
@@ -17,12 +17,12 @@ rsync -av /tmp/piframe-github-update/piframe-release-bundle/ ./
 git status --short
 ```
 
-Check that `release/piframe-app-source.tar.gz` appears in the status and that no credentials, token files, personal config, photos or virtual environment are staged.
+Check that the tracked `app/` source is present and that no credentials, token files, personal config, photos or virtual environment are staged.
 
 3. Commit and push:
 
 ```bash
-git add README.md install.sh requirements.txt config.example.json app/wsgi.py release/ scripts/ systemd/ docs/NETWORK_SECURITY.md PUBLISH-TO-GITHUB.md
+git add README.md install.sh requirements.txt config.example.json app/ scripts/ systemd/ docs/ PUBLISH-TO-GITHUB.md SHA256SUMS .gitignore SECURITY.md
 git commit -m "Add Pi 3B+ app payload and loopback-only Gunicorn deployment"
 git push origin main
 ```
