@@ -2,7 +2,7 @@
 # Supervise Chromium only. Never reboot the Pi or restart the Flask service.
 set -Eeuo pipefail
 
-APP_URL="${PIFRAME_URL:-http://127.0.0.1:5000/}"
+APP_URL="${PIFRAME_URL:-http://localhost:5000/}"
 HEALTH_URL="${PIFRAME_HEALTH_URL:-http://127.0.0.1:5000/health}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/piframe"
 LOG_FILE="$STATE_DIR/kiosk.log"
