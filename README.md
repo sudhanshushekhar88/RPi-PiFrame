@@ -67,4 +67,4 @@ The source payload is the tested app snapshot imported from the Raspberry Pi ref
 
 ## License
 
-A license must be selected and added by the repository owner before accepting third-party code or granting reuse rights.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
